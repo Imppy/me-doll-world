@@ -88,6 +88,26 @@ h2{margin:0;font-size:clamp(24px,4vw,40px);text-align:center}
 .act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(255,255,255,.55);padding:8px;border-radius:999px;backdrop-filter:blur(4px)}
 .act .btn{font-size:15px;padding:10px 14px}
 .act .btn.on{background:linear-gradient(180deg,#b9ff9f,#4cc94c);color:#fff}
+/* saved dolls */
+.screen{justify-content:safe center}
+#scr-dress{justify-content:flex-start}
+.dolls{width:min(1100px,100%);display:flex;flex-direction:column;gap:8px;padding:12px 16px}
+.dolls-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dolls-head b{font-size:18px;margin-right:4px}
+.dolls-head input{flex:1 1 160px;min-width:0;max-width:320px;border:3px solid #f0d6ff;border-radius:999px;padding:10px 16px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);outline:none;background:#fff}
+.dolls-head input:focus{border-color:var(--pink)}
+.dolls-head .btn{padding:10px 18px;font-size:16px}
+.doll-list{display:flex;gap:12px;overflow-x:auto;padding:8px 4px 8px}
+.doll{position:relative;flex:0 0 auto;width:98px;border:3px solid transparent;border-radius:18px;padding:4px 4px 6px;cursor:pointer;font-weight:800;font-size:13px;
+  background:radial-gradient(circle at 50% 35%,#fff,#ffe8f5 60%,#e6d8ff);display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 rgba(58,35,80,.14);transition:transform .1s}
+.doll:hover{transform:translateY(-3px)}
+.doll canvas{width:86px;height:104px;display:block}
+.doll span{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doll.on{border-color:var(--pink)}
+.doll .x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:none;background:#fff;color:var(--ink);box-shadow:0 2px 0 rgba(58,35,80,.25);cursor:pointer;font-size:12px;font-weight:900;padding:0}
+.doll-empty{opacity:.6;font-size:15px;padding:10px 4px}
+#camDolls{text-align:center;max-width:92vw}
+#camDolls .doll-list{justify-content:center;flex-wrap:wrap}
 .tip{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:rgba(58,35,80,.82);color:#fff;padding:10px 18px;border-radius:16px;
   font-weight:700;font-size:15px;text-align:center;transition:opacity 1s;pointer-events:none;max-width:92vw}
 </style>
@@ -124,6 +144,10 @@ h2{margin:0;font-size:clamp(24px,4vw,40px);text-align:center}
     <button class="btn" id="btnRetake">↩️ Retake</button>
     <button class="btn primary big" id="btnUseFace">Looks great! →</button>
   </div>
+  <div id="camDolls" class="hidden">
+    <p class="sub">…or play as one of your saved dolls:</p>
+    <div class="doll-list" id="camDollList"></div>
+  </div>
 </section>
 
 <!-- 2. DRESS UP -->
@@ -135,6 +159,14 @@ h2{margin:0;font-size:clamp(24px,4vw,40px);text-align:center}
       <div class="tabs" id="tabs"></div>
       <div class="opts" id="opts"></div>
     </div>
+  </div>
+  <div class="dolls card">
+    <div class="dolls-head">
+      <b>⭐ My Dolls</b>
+      <input id="dollName" maxlength="16" placeholder="Name your doll…" autocomplete="off">
+      <button class="btn primary" id="btnSaveDoll">💾 Save doll</button>
+    </div>
+    <div class="doll-list" id="dollList"></div>
   </div>
   <div class="row">
     <button class="btn" id="btnRetakeFace">📸 New photo</button>
@@ -170,6 +202,7 @@ h2{margin:0;font-size:clamp(24px,4vw,40px);text-align:center}
       <button class="btn" data-act="dance">💃 Dance</button>
       <button class="btn" data-act="jump">⬆️ Jump</button>
       <button class="btn" data-act="talk">💬 Talk</button>
+      <button class="btn" data-act="ride" id="btnRide">🦄 Ride</button>
       <button class="btn" data-act="auto" id="btnAuto">🎲 Wander</button>
     </div>
   </div>
@@ -229,7 +262,8 @@ function sfx(type) {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   const now = actx.currentTime;
   const set = { collect: [880, 1760, .12, 'triangle', .12], jump: [330, 700, .14, 'sine', .14], snap: [1400, 300, .12, 'square', .05],
-    pop: [520, 980, .08, 'sine', .12], hi: [600, 900, .18, 'triangle', .1], land: [220, 110, .1, 'sine', .15], beep: [700, 700, .08, 'sine', .08] }[type];
+    pop: [520, 980, .08, 'sine', .12], hi: [600, 900, .18, 'triangle', .1], land: [220, 110, .1, 'sine', .15], beep: [700, 700, .08, 'sine', .08],
+    boing: [180, 560, .16, 'sine', .13], stomp: [110, 50, .12, 'triangle', .22] }[type];
   if (!set) return;
   const o = actx.createOscillator(), g = actx.createGain(); o.connect(g); g.connect(actx.destination);
   o.type = set[3]; o.frequency.setValueAtTime(set[0], now); o.frequency.exponentialRampToValueAtTime(set[1], now + set[2]);
@@ -273,7 +307,7 @@ const SLEEVE = { tshirt: 'short', hoodie: 'long', tank: 'none', dress: 'short', 
 
 function drawCharacter(ctx, o, face, st) {
   const t = st.t || 0, walk = st.walk || 0, f = st.facing || 1, ph = st.phase || 0, pose = st.pose || 'stand';
-  const c = { o, t, walk, f, ph, pose, sit: !!st.sit, held: pose === 'held', dance: pose === 'dance', wave: pose === 'wave' };
+  const c = { o, t, walk, f, ph, pose, sit: !!st.sit, ride: !!st.ride, held: pose === 'held', dance: pose === 'dance', wave: pose === 'wave' };
   c.drop = c.sit ? 24 : 0;
   let bob = walk * Math.abs(Math.sin(ph)) * 3;
   if (!walk && !c.dance && !c.held) bob += Math.sin(t * 2.2) * 1.2;
@@ -324,6 +358,7 @@ function drawLeg(ctx, c, s) {
   const { o, f } = c; const len = (c.sit ? 30 : C.legL) - legLift(s, c); const W = C.legW;
   ctx.save(); ctx.translate(s * 10, C.hip + c.drop);
   if (c.held) ctx.rotate(s * 0.1 + Math.sin(c.t * 7 + s * 1.5) * 0.3);
+  if (c.ride) ctx.rotate(-s * 0.55);
   ctx.fillStyle = o.skin; rr(ctx, -W / 2, -4, W, len + 4, 7); ctx.fill();
   const bf = paint(ctx, o.bottomColor, o.bottomPattern);
   if (o.bottom === 'pants') { ctx.fillStyle = bf; rr(ctx, -W / 2 - 1.5, -6, W + 3, len - 1, 7); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.13)'; ctx.fillRect(-W / 2 - 1.5, len - 11, W + 3, 3); }
@@ -586,7 +621,8 @@ function show(id) {
   S.screen = id;
   if (id !== 'scr-cam') stopCam();
   if (id === 'scr-level') drawLevelCards();
-  if (id === 'scr-dress') buildDressUI();
+  if (id === 'scr-dress') { buildDressUI(); $('#dollName').value = curName; updateSaveBtn(); renderDolls(); }
+  if (id === 'scr-cam') renderCamDolls();
 }
 
 async function startCam() {
@@ -623,13 +659,14 @@ function openAdjust(src, cx, cy, h) {
   $('#zoom').value = Math.round(100 * (1 - (adj.h - adj.minH) / (adj.maxH - adj.minH)));
   stopCam();
   $('#camStage').classList.add('hidden'); $('#camButtons').classList.add('hidden');
-  $('#adjStage').classList.remove('hidden'); $('#adjButtons').classList.remove('hidden');
+  $('#adjStage').classList.remove('hidden'); $('#adjButtons').classList.remove('hidden'); $('#camDolls').classList.add('hidden');
   $('#camSub').textContent = 'Zoom and drag so your face fills the oval';
   drawAdjust();
 }
 function closeAdjust() {
   $('#camStage').classList.remove('hidden'); $('#camButtons').classList.remove('hidden');
   $('#adjStage').classList.add('hidden'); $('#adjButtons').classList.add('hidden');
+  $('#camDolls').classList.toggle('hidden', !dolls.length);
   $('#camSub').textContent = 'Put your face in the oval and snap a photo!';
 }
 function cropRect() { const h = adj.h, w = h * 240 / 290; return [adj.cx - w / 2, adj.cy - h / 2, w, h]; }
@@ -692,8 +729,8 @@ function cartoonFace() {
 $('#btnCamOn').onclick = startCam;
 $('#btnSnap').onclick = snap;
 $('#btnRetake').onclick = () => { closeAdjust(); startCam(); };
-$('#btnUseFace').onclick = () => { finalizeFace(); sfx('pop'); closeAdjust(); show('scr-dress'); };
-$('#btnCartoon').onclick = () => { cartoonFace(); show('scr-dress'); };
+$('#btnUseFace').onclick = () => { finalizeFace(); setName(''); sfx('pop'); closeAdjust(); show('scr-dress'); };
+$('#btnCartoon').onclick = () => { cartoonFace(); setName(''); show('scr-dress'); };
 $('#btnLastFace').onclick = () => show('scr-dress');
 $('#fileIn').onchange = e => {
   const file = e.target.files[0]; if (!file) return;
@@ -748,6 +785,74 @@ $('#btnRandom').onclick = () => {
 $('#btnRetakeFace').onclick = () => show('scr-cam');
 $('#btnToLevels').onclick = () => show('scr-level');
 $('#btnBackDress').onclick = () => show('scr-dress');
+/* ---------- saved dolls (presets) ---------- */
+let dolls = [];
+try { dolls = JSON.parse(localStorage.getItem('mdw_dolls') || '[]') || []; } catch (e) { dolls = []; }
+let curName = localStorage.getItem('mdw_name') || '';
+const faceImgs = new Map();
+function faceImg(src) { let im = faceImgs.get(src); if (!im) { im = new Image(); im.src = src; faceImgs.set(src, im); } return im; }
+function whenLoaded(im, fn) { if (im.complete && im.naturalWidth) fn(); else im.addEventListener('load', fn, { once: true }); }
+function storeDolls() { try { localStorage.setItem('mdw_dolls', JSON.stringify(dolls)); return true; } catch (e) { return false; } }
+function setName(n) { curName = n; try { localStorage.setItem('mdw_name', n); } catch (e) { } }
+function faceData() { let d = faceCanvas.toDataURL('image/webp', 0.85); if (!d.startsWith('data:image/webp')) d = faceCanvas.toDataURL('image/png'); return d; }
+function findDoll(name) { const n = name.trim().toLowerCase(); return dolls.findIndex(d => d.name.toLowerCase() === n); }
+function updateSaveBtn() { const v = $('#dollName').value.trim(); $('#btnSaveDoll').textContent = v && findDoll(v) >= 0 ? '💾 Update doll' : '💾 Save doll'; }
+function saveDoll() {
+  const inp = $('#dollName'); const name = inp.value.trim().slice(0, 16) || 'Doll ' + (dolls.length + 1);
+  const rec = { name, outfit: Object.assign({}, outfit), face: faceData() };
+  const i = findDoll(name), prev = i >= 0 ? dolls[i] : null;
+  if (i >= 0) dolls[i] = rec; else dolls.unshift(rec);
+  if (!storeDolls()) { if (i >= 0) dolls[i] = prev; else dolls.shift(); alert('Your doll closet is full! Delete a doll to make room.'); return; }
+  setName(name); inp.value = name; sfx('collect'); previewHop = 0.35; previewWave = 1.4;
+  const b = $('#btnSaveDoll'); b.textContent = '✅ Saved!'; clearTimeout(b._t); b._t = setTimeout(updateSaveBtn, 1300);
+  renderDolls();
+}
+function loadDoll(d, then) {
+  outfit = Object.assign({}, DEFAULT_OUTFIT, d.outfit); saveOutfit(); setName(d.name);
+  const im = faceImg(d.face);
+  whenLoaded(im, () => {
+    const x = faceCanvas.getContext('2d'); x.clearRect(0, 0, 240, 290); x.drawImage(im, 0, 0, 240, 290); haveFace = true;
+    try { localStorage.setItem('mdw_face', d.face); } catch (e) { }
+    $('#btnLastFace').classList.remove('hidden');
+    if (then) then();
+  });
+}
+function drawThumb(cv, o, face) {
+  const dpr = fitCanvas(cv), ctx = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const sc = H / 255; ctx.translate(W / 2, H - 6); ctx.scale(sc, sc);
+  drawCharacter(ctx, Object.assign({}, DEFAULT_OUTFIT, o), face, { t: 0.4, pose: 'stand', facing: 1 });
+}
+function dollChip(d, canDelete, onPick) {
+  const el = document.createElement('div'); el.className = 'doll' + (d.name === curName ? ' on' : ''); el.title = 'Play as ' + d.name;
+  const cv = document.createElement('canvas'); el.appendChild(cv);
+  const nm = document.createElement('span'); nm.textContent = d.name; el.appendChild(nm);
+  el.onclick = () => onPick(d);
+  if (canDelete) {
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Delete ' + d.name;
+    x.onclick = e => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) { dolls = dolls.filter(o => o !== d); storeDolls(); if (curName === d.name) setName(''); renderDolls(); updateSaveBtn(); } };
+    el.appendChild(x);
+  }
+  const im = faceImg(d.face);
+  requestAnimationFrame(() => whenLoaded(im, () => drawThumb(cv, d.outfit, im)));
+  return el;
+}
+function renderDolls() {
+  const list = $('#dollList'); list.innerHTML = '';
+  if (!dolls.length) { list.innerHTML = '<div class="doll-empty">No saved dolls yet. Give this one a name and press Save!</div>'; return; }
+  dolls.forEach(d => list.appendChild(dollChip(d, true, d => loadDoll(d, () => {
+    $('#dollName').value = d.name; updateSaveBtn(); previewHop = 0.35; sfx('pop'); buildDressUI(); renderDolls();
+  }))));
+}
+function renderCamDolls() {
+  const list = $('#camDollList'); list.innerHTML = '';
+  $('#camDolls').classList.toggle('hidden', !dolls.length || !$('#adjStage').classList.contains('hidden'));
+  dolls.forEach(d => list.appendChild(dollChip(d, false, d => loadDoll(d, () => { sfx('pop'); show('scr-dress'); }))));
+}
+$('#btnSaveDoll').onclick = saveDoll;
+$('#dollName').addEventListener('input', updateSaveBtn);
+$('#dollName').addEventListener('keydown', e => { if (e.key === 'Enter') saveDoll(); });
+
 let previewWave = 0;
 $('#preview').onclick = () => { previewWave = 1.6; sfx('hi'); };
 
@@ -1001,12 +1106,123 @@ const CRITTER_DRAW = {
   },
 };
 
+/* ---------- rideable creatures ---------- */
+const MOUNTS = {
+  unicorn: { name: 'Unicorn', icon: '🦄', seat: 78, rx: -4, k: 1.45, speed: 1.8, w: 150, h: 200, hi: 'Giddy up, Unicorn! 🦄',
+    says: ['Neigh! 🦄', 'Sparkle gallop! ✨', 'Over the rainbow! 🌈', 'Best pony ever!'] },
+  candycorn: { name: 'Candy Corn', icon: '🍬', seat: 94, rx: 0, k: 1.35, speed: 1.55, w: 110, h: 135, hi: 'Boing boing! Let\'s go! 🍬',
+    says: ['Boing! Boing!', 'Bouncy bouncy! 🍬', 'Wheee!', 'Sweetest ride ever!'] },
+  dino: { name: 'Dino', icon: '🦖', seat: 94, rx: -2, k: 1.35, speed: 1.45, w: 230, h: 200, hi: 'Let\'s stomp, Dino! 🦖',
+    says: ['RAWR! 🦖', 'Stomp stomp stomp!', 'Dino power!', 'Best dino buddy!'] },
+};
+const RIDER_K = 0.85;
+function riderLift(m) { const c = MOUNTS[m.kind]; return (c.seat + 32) * c.k - 32 * RIDER_K + (m.bz || 0); }
+const RAINBOW = ['#ff8fc0', '#c77dff', '#7bdff2', '#ffd84a'];
+const MOUNT_DRAW = {
+  unicorn(ctx, m, t) {
+    const w = m.walk || 0, ph = m.phase || 0;
+    const leg = (x, o, far) => {
+      ctx.save(); ctx.translate(x, -62); ctx.rotate(Math.sin(ph + o) * 0.5 * w);
+      ctx.fillStyle = far ? '#e4dbf3' : '#ffffff'; rr(ctx, -6, -4, 12, 56, 6); ctx.fill();
+      ctx.fillStyle = far ? '#d9a800' : '#ffd84a'; rr(ctx, -7, 48, 14, 12, 4); ctx.fill();
+      ctx.restore();
+    };
+    const sw = Math.sin(t * 3) * 5 - w * 12;
+    RAINBOW.forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-46, -98 + i * 4); ctx.quadraticCurveTo(-80 + sw, -102 + i * 8, -66 + sw * 1.4, -38 + i * 6); ctx.stroke(); });
+    leg(-34, Math.PI, true); leg(24, 0, true);
+    ell(ctx, 0, -86, 54, 29, '#ffffff'); ctx.strokeStyle = 'rgba(120,90,160,.22)'; ctx.lineWidth = 2; ctx.stroke();
+    ell(ctx, -6, -70, 38, 9, 'rgba(200,180,240,.28)');
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(18, -106); ctx.quadraticCurveTo(36, -134, 48, -150); ctx.lineTo(72, -138); ctx.quadraticCurveTo(58, -112, 52, -78); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(66, -142); ctx.rotate(0.4);
+    ell(ctx, 0, 0, 24, 15, '#fff'); ell(ctx, 18, 3, 12, 11, '#fff'); ell(ctx, 25, 2, 2.2, 3, '#d6a5d6');
+    ctx.restore();
+    ell(ctx, 72, -134, 5, 3, 'rgba(255,120,170,.45)');
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(48, -150); ctx.lineTo(46, -172); ctx.lineTo(60, -156); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffc2dc'; ctx.beginPath(); ctx.moveTo(50, -154); ctx.lineTo(48.5, -166); ctx.lineTo(56, -157); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(60, -155); ctx.lineTo(80, -197); ctx.lineTo(71, -151); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let k = 1; k < 4; k++) { const q = k / 4; ctx.moveTo(lerp(60, 80, q), lerp(-155, -197, q)); ctx.lineTo(lerp(71, 80, q), lerp(-151, -197, q) + 3); } ctx.stroke();
+    ctx.globalAlpha = (Math.sin(t * 4) + 1) / 2; ctx.fillStyle = '#fff59d'; star(ctx, 82, -201, 7, 2, 4); ctx.fill(); ctx.globalAlpha = 1;
+    ell(ctx, 66, -146, 3.4, 4.2, '#3a2350'); circ(ctx, 67, -147.6, 1.3, '#fff');
+    ctx.strokeStyle = '#3a2350'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(63, -150); ctx.lineTo(60, -153); ctx.moveTo(66, -151); ctx.lineTo(65, -155); ctx.stroke();
+    for (let i = 0; i < 7; i++) { const k = i / 6; circ(ctx, lerp(46, 16, k) - 5 + Math.sin(t * 4 + i) * 2 - w * 4, lerp(-158, -100, k), 10 - k * 2, RAINBOW[i % 4]); }
+    circ(ctx, 56, -158, 7, RAINBOW[1]);
+    ctx.fillStyle = '#ff6fa8'; rr(ctx, -30, -116, 52, 32, 9); ctx.fill();
+    ctx.fillStyle = '#ffd84a'; ctx.fillRect(-30, -90, 52, 4); star(ctx, -4, -101, 6, 2.5); ctx.fill();
+    leg(-22, 0, false); leg(34, Math.PI, false);
+  },
+  candycorn(ctx, m, t) {
+    const w = m.walk || 0;
+    const shape = () => { ctx.beginPath(); ctx.moveTo(-50, -10); ctx.quadraticCurveTo(-52, 0, -40, 0); ctx.lineTo(40, 0); ctx.quadraticCurveTo(52, 0, 50, -10); ctx.bezierCurveTo(46, -64, 28, -120, 0, -126); ctx.bezierCurveTo(-28, -120, -46, -64, -50, -10); ctx.closePath(); };
+    const wv = Math.sin(t * 6) * 0.5 + w * 0.8;
+    ctx.strokeStyle = '#e8a91a'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(-36, -52); ctx.lineTo(-62, -68 - wv * 14); ctx.moveTo(36, -52); ctx.lineTo(62, -68 + wv * 8); ctx.stroke();
+    shape(); ctx.fillStyle = '#ffc93c'; ctx.fill();
+    ctx.save(); shape(); ctx.clip();
+    ctx.fillStyle = '#ff8a1f'; ctx.fillRect(-60, -86, 120, 46);
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(-60, -132, 120, 47);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(-24, -62, 7, 34, 0.25, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.06)'; ctx.beginPath(); ctx.ellipse(36, -40, 12, 46, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    shape(); ctx.strokeStyle = 'rgba(150,80,20,.3)'; ctx.lineWidth = 2; ctx.stroke();
+    const bl = (t % 4) < 0.12 ? 0.15 : 1;
+    ell(ctx, 6, -66, 5, 7 * bl, '#3a2350'); ell(ctx, 26, -66, 5, 7 * bl, '#3a2350');
+    if (bl === 1) { circ(ctx, 7.5, -68.5, 1.8, '#fff'); circ(ctx, 27.5, -68.5, 1.8, '#fff'); }
+    ell(ctx, -3, -56, 5, 3, 'rgba(255,60,110,.4)'); ell(ctx, 36, -56, 5, 3, 'rgba(255,60,110,.4)');
+    ctx.strokeStyle = '#3a2350'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(16, -59, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ell(ctx, -20, -1, 13, 6, '#e8a91a'); ell(ctx, 22, -1, 13, 6, '#e8a91a');
+    ell(ctx, 0, -124, 21, 7, '#ff6fa8'); ell(ctx, -5, -126, 8, 2.5, 'rgba(255,255,255,.55)');
+  },
+  dino(ctx, m, t) {
+    const w = m.walk || 0, ph = m.phase || 0, GR = '#6cc24a', DK = '#4f9d36', BL = '#d8f3a0', PL = '#ff9f1c';
+    const leg = (x, o, far) => {
+      ctx.save(); ctx.translate(x, -56); ctx.rotate(Math.sin(ph + o) * 0.35 * w);
+      ctx.fillStyle = far ? DK : GR; rr(ctx, -12, -6, 24, 62, 11); ctx.fill();
+      for (const tx of [-6, 1, 8]) circ(ctx, tx, 54, 3.5, '#fff3b0');
+      ctx.restore();
+    };
+    const plate = (x, y, s, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = PL; ctx.beginPath(); ctx.moveTo(-9 * s, 6); ctx.quadraticCurveTo(-7 * s, -14 * s, 0, -22 * s); ctx.quadraticCurveTo(7 * s, -14 * s, 9 * s, 6); ctx.closePath(); ctx.fill(); ctx.restore(); };
+    const ts = Math.sin(t * 2.2) * 6 + Math.sin(ph) * 4 * w;
+    plate(-128, -70 + ts * .7, .7, -0.9); plate(-100, -88 + ts * .4, .85, -0.6); plate(-70, -104 + ts * .15, 1, -0.35);
+    plate(-42, -112, 1.1, -0.2); plate(38, -112, 1.1, 0.25); plate(60, -130, .85, 0.55); plate(72, -150, .7, 0.7);
+    ctx.fillStyle = GR; ctx.beginPath(); ctx.moveTo(-46, -112); ctx.quadraticCurveTo(-110, -98 + ts * .3, -160, -54 + ts); ctx.quadraticCurveTo(-104, -54 + ts * .3, -50, -60); ctx.closePath(); ctx.fill();
+    leg(-40, Math.PI, true); leg(30, 0, true);
+    ell(ctx, 0, -86, 64, 36, GR); ell(ctx, 6, -64, 46, 15, BL);
+    for (const [x, y, r] of [[-30, -98, 6], [-10, -108, 4], [22, -100, 5], [-46, -82, 4], [40, -86, 4]]) circ(ctx, x, y, r, DK);
+    ctx.fillStyle = GR; ctx.beginPath(); ctx.moveTo(26, -114); ctx.quadraticCurveTo(58, -134, 70, -166); ctx.lineTo(100, -162); ctx.quadraticCurveTo(82, -112, 54, -68); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = BL; ctx.beginPath(); ctx.moveTo(58, -72); ctx.quadraticCurveTo(80, -112, 92, -156); ctx.lineTo(99, -158); ctx.quadraticCurveTo(84, -110, 62, -68); ctx.closePath(); ctx.fill();
+    plate(80, -190, .6, -0.2);
+    ell(ctx, 88, -172, 28, 21, GR); ell(ctx, 110, -165, 18, 14, GR);
+    circ(ctx, 121, -170, 2.2, DK);
+    circ(ctx, 88, -180, 7.5, '#fff'); circ(ctx, 91, -180, 4, '#2b1d2e'); circ(ctx, 92.5, -181.5, 1.4, '#fff');
+    ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(98, -158); ctx.quadraticCurveTo(110, -152, 122, -160); ctx.stroke();
+    ell(ctx, 100, -162, 5, 3, 'rgba(255,100,130,.45)');
+    leg(-28, 0, false); leg(42, Math.PI, false);
+    ctx.strokeStyle = '#a0723f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-6, -112); ctx.lineTo(-6, -58); ctx.stroke();
+    ctx.fillStyle = '#ff4d8d'; rr(ctx, -30, -128, 54, 17, 7); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.fillRect(-30, -115, 54, 3);
+  },
+};
+function drawMount(ctx, m, t, rider) {   // ctx already at the mount's feet, depth-scaled
+  const cfg = MOUNTS[m.kind];
+  const z = rider ? rider.z / depthScale(rider.y) : 0, up = z + (m.bz || 0);
+  const sh = 1 - Math.min(up, 250) / 400; ell(ctx, 0, 0, cfg.w * cfg.k * 0.42 * sh, 13 * sh, 'rgba(40,20,60,.2)');
+  ctx.translate(0, -up);
+  let sx = 1, sy = 1;
+  if (m.kind === 'candycorn') { const near = Math.max(0, 1 - (m.bz || 0) / 8) * Math.min(1, (m.walk || 0) * 2); sx = 1 + near * 0.13; sy = 1 - near * 0.15; }
+  ctx.save(); ctx.scale(sx * (m.f || 1) * cfg.k, sy * cfg.k); MOUNT_DRAW[m.kind](ctx, m, t); ctx.restore();
+  if (rider) {
+    ctx.save(); ctx.translate(cfg.rx * cfg.k * (m.f || 1), -(cfg.seat + 32) * cfg.k * sy + 32 * RIDER_K); ctx.scale(RIDER_K, RIDER_K);
+    drawCharacter(ctx, outfit, faceCanvas, { t, facing: rider.facing, pose: rider.pose === 'held' ? 'stand' : rider.pose, sit: true, ride: true });
+    ctx.restore();
+  }
+}
+
 /* ---------- levels ---------- */
 function P(kind, x, y, extra) { return Object.assign({ _t: 'prop', kind, x, y, k: 1, dir: 1 }, extra); }
 
 const LEVELS = {
   candy: {
-    name: 'Candy Land', emoji: '🍭', desc: 'Lollipop forests, gumdrops & cupcake houses', seed: 11, item: 'candy', itemIcon: '🍬',
+    name: 'Candy Land', emoji: '🍭', desc: 'Lollipop forests, gumdrops & a bouncy candy corn to ride', mount: 'candycorn', seed: 11, item: 'candy', itemIcon: '🍬',
     itemCols: ['#ff4d6d', '#4cc9f0', '#ffd23f', '#8ac926', '#c77dff', '#ff9f1c'], critter: 'gummy', critterCols: ['#ff4d6d', '#ffd23f', '#8ac926', '#ff9f1c', '#c77dff'],
     says: ['Yum! 🍭', 'Sugar rush!! 🍬', 'Everything is SO sweet!', 'Can I eat this house?', 'Gumdrop buddies! 🐻'],
     gen(r) {
@@ -1048,7 +1264,7 @@ const LEVELS = {
     },
   },
   castle: {
-    name: 'Royal Castle', emoji: '🏰', desc: 'Torches, thrones & a friendly baby dragon', seed: 22, item: 'gem', itemIcon: '💎',
+    name: 'Royal Castle', emoji: '🏰', desc: 'Thrones, baby dragons & a magical unicorn to ride', mount: 'unicorn', seed: 22, item: 'gem', itemIcon: '💎',
     itemCols: ['#ff4d6d', '#4cc9f0', '#8ac926', '#c77dff', '#ffd23f'], critter: 'dragon', critterCols: ['#6cc24a', '#4cc9f0', '#ff8fab'],
     says: ['Hear ye, hear ye! 📜', 'I am royalty! 👑', 'Where\'s the dragon?', 'Fancy throne!', 'To the tower! 🏰'],
     gen(r) {
@@ -1128,7 +1344,7 @@ const LEVELS = {
     },
   },
   jungle: {
-    name: 'Jungle Adventure', emoji: '🌴', desc: 'Giant trees, ponds & cheeky monkeys', seed: 33, item: 'banana', itemIcon: '🍌',
+    name: 'Jungle Adventure', emoji: '🌴', desc: 'Giant trees, cheeky monkeys & a dino to ride', mount: 'dino', seed: 33, item: 'banana', itemIcon: '🍌',
     itemCols: ['#ffe14d'], critter: 'monkey', critterCols: ['#8b5a2b'],
     says: ['Ooh ooh ah ah! 🐒', 'So many plants! 🌿', 'Is that a butterfly? 🦋', 'Adventure time!', 'I hear a waterfall...'],
     gen(r) {
@@ -1194,8 +1410,9 @@ function makeWorld(key) {
   for (let i = 0; i < 14; i++) items.push({ _t: 'item', x: 200 + Math.random() * (WORLD_W - 300), y: rand(GT + 20, GB - 5), col: pickR(L.itemCols), ph: Math.random() * TAU, alive: true, resp: 0 });
   const critters = [];
   for (let i = 0; i < 5; i++) { const x = 300 + Math.random() * (WORLD_W - 600); critters.push({ _t: 'critter', x, y: rand(GT + 30, GB - 10), tx: x, ty: GT + 100, wait: Math.random() * 3, f: 1, hop: 0, vz: 0, col: pickR(L.critterCols), seed: Math.random() * 10, cool: 0 }); }
-  return { key, L, props, decals, items, critters, parts: [], count: 0, camX: 0, auto: false,
-    ch: { _t: 'ch', x: 260, y: 480, z: 0, vz: 0, facing: 1, walk: 0, phase: 0, target: null, onArrive: null, pose: 'stand', poseT: 0, sitting: null, speech: null, speechT: 0, idleT: 2 } };
+  const mount = { _t: 'mount', kind: L.mount, x: 640, y: 500, home: 640, tx: 640, ty: 500, f: -1, walk: 0, phase: 0, bz: 0, bph: 0, wait: 2, cool: 0, rider: false, lastStep: 0 };
+  return { key, L, props, decals, items, critters, mount, parts: [], count: 0, camX: 0, auto: false,
+    ch: { _t: 'ch', x: 260, y: 480, z: 0, vz: 0, facing: 1, walk: 0, phase: 0, target: null, onArrive: null, pose: 'stand', poseT: 0, sitting: null, riding: null, speech: null, speechT: 0, idleT: 2 } };
 }
 function previewWorld(key) { if (!worldCache[key]) { const L = LEVELS[key]; const r = rng(L.seed); worldCache[key] = Object.assign({ L, items: [], critters: [], parts: [], ch: null }, L.gen(r)); } return worldCache[key]; }
 
@@ -1213,12 +1430,14 @@ function renderScene(ctx, G, camX, vw, t, offY) {
   for (const p of G.props) if (p.x > camX - 300 && p.x < camX + vw + 300) ents.push(p);
   for (const it of G.items) if (it.alive) ents.push(it);
   for (const c of G.critters) ents.push(c);
+  if (G.mount && !G.mount.rider) ents.push(G.mount);
   if (G.ch) ents.push(G.ch);
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) {
     if (e._t === 'prop') drawProp(ctx, e, t);
     else if (e._t === 'item') drawItem(ctx, G, e, t);
     else if (e._t === 'critter') drawCritter(ctx, G, e, t);
+    else if (e._t === 'mount') { const s = depthScale(e.y); ctx.save(); ctx.translate(e.x, e.y); ctx.scale(s, s); drawMount(ctx, e, t, null); ctx.restore(); }
     else drawPlayer(ctx, e, t);
   }
   drawParts(ctx, G, t);
@@ -1247,13 +1466,15 @@ function drawCritter(ctx, G, c, t) {
 function drawPlayer(ctx, ch, t) {
   const s = depthScale(ch.y);
   ctx.save(); ctx.translate(ch.x, ch.y); ctx.scale(s, s);
+  if (ch.riding) { drawMount(ctx, ch.riding, t, ch); ctx.restore(); return; }
   const sh = 1 - Math.min(ch.z, 250) / 400; ell(ctx, 0, 0, 30 * sh, 8 * sh, 'rgba(40,20,60,.2)');
   ctx.translate(0, -ch.z / s);
   drawCharacter(ctx, outfit, faceCanvas, { t, walk: ch.walk, phase: ch.phase, facing: ch.facing, pose: ch.pose, sit: !!ch.sitting });
   ctx.restore();
 }
 function drawSpeech(ctx, ch) {
-  const s = depthScale(ch.y), x = ch.x, y = ch.y - ch.z - 240 * s - (ch.sitting ? -24 * s : 0);
+  const s = depthScale(ch.y), x = ch.x;
+  const y = ch.riding ? ch.y - ch.z - (riderLift(ch.riding) + 216 * RIDER_K) * s : ch.y - ch.z - 240 * s + (ch.sitting ? 24 * s : 0);
   ctx.font = 'bold 19px ui-rounded, "Segoe UI Rounded", "Segoe UI", system-ui, sans-serif';
   const w = ctx.measureText(ch.speech).width + 28, h = 38;
   const a = Math.min(1, ch.speechT * 4); ctx.globalAlpha = a;
@@ -1274,6 +1495,7 @@ function drawParts(ctx, G, t) {
       case 'text': ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3a2350'; ctx.lineWidth = 4; ctx.font = 'bold 22px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(p.txt, p.x, p.y); ctx.fillText(p.txt, p.x, p.y); break;
       case 'firefly': { const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 12); const b = (Math.sin(t * 3 + p.seed) + 1) / 2; g.addColorStop(0, `rgba(255,240,150,${.9 * b + .1})`); g.addColorStop(1, 'rgba(255,240,150,0)'); ctx.fillStyle = g; ctx.fillRect(p.x - 12, p.y - 12, 24, 24); break; }
       case 'ember': circ(ctx, p.x, p.y, 2, '#ffb347'); break;
+      case 'puff': circ(ctx, p.x, p.y, p.r, p.col); break;
       case 'leaf': ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = '#5cb85c'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 4, 0, 0, TAU); ctx.fill(); ctx.restore(); break;
       case 'butterfly': { ctx.save(); ctx.translate(p.x, p.y); const fl = Math.abs(Math.sin(t * 14 + p.seed)); ctx.scale(p.vx > 0 ? 1 : -1, 1); ctx.fillStyle = p.col;
         ctx.beginPath(); ctx.ellipse(-5 * fl, -4, 7 * fl + 1, 6, -.4, 0, TAU); ctx.ellipse(5 * fl, -4, 7 * fl + 1, 6, .4, 0, TAU); ctx.fill();
@@ -1303,6 +1525,9 @@ function drawLevelCards() {
     ctx.save(); ctx.translate(W / sc / 2, 500); const s = depthScale(500); ctx.scale(s, s);
     ell(ctx, 0, 0, 30, 8, 'rgba(40,20,60,.2)');
     drawCharacter(ctx, outfit, faceCanvas, { t: 1.2, pose: 'wave', facing: 1 }); ctx.restore();
+    const mk = LEVELS[cv.dataset.key].mount;
+    ctx.save(); ctx.translate(W / sc / 2 + 170, 530); const s2 = depthScale(530); ctx.scale(s2, s2);
+    drawMount(ctx, { kind: mk, f: -1, walk: 0, phase: 0, bz: 0 }, 1.2, null); ctx.restore();
   }));
 }
 
@@ -1319,9 +1544,68 @@ function startLevel(key) {
   G = makeWorld(key);
   $('#counter').textContent = `${G.L.itemIcon} 0`;
   $('#btnAuto').classList.remove('on');
+  updateRideBtn();
   show('scr-play');
   const tip = $('#tip'); tip.style.opacity = 1; clearTimeout(tip._t); tip._t = setTimeout(() => tip.style.opacity = 0, 6000);
-  say(`Welcome to ${G.L.name}! ${G.L.emoji}`);
+  say(curName ? `I'm ${curName}! Welcome to ${G.L.name}! ${G.L.emoji}` : `Welcome to ${G.L.name}! ${G.L.emoji}`);
+}
+function updateRideBtn() { if (!G) return; $('#btnRide').textContent = G.ch.riding ? '⬇️ Hop off' : `${MOUNTS[G.L.mount].icon} Ride`; }
+function goRide() {
+  const m = G.mount, ch = G.ch; if (!m || ch.riding) return;
+  m.wait = 8; m.tx = m.x; m.ty = m.y;
+  goTo(m.x, m.y + 1, () => { if (Math.abs(m.x - ch.x) < 90 && Math.abs(m.y - ch.y) < 50) mountUp(); else goRide(); });
+}
+function mountUp() {
+  const ch = G.ch, m = G.mount; standUp(); ch.pose = 'stand'; ch.riding = m; m.rider = true;
+  ch.x = m.x; ch.y = m.y; ch.facing = m.f; ch.vz = 380;
+  sfx('hi'); say(MOUNTS[m.kind].hi);
+  for (let i = 0; i < 3; i++) G.parts.push({ type: 'heart', x: m.x + rand(-40, 40), y: m.y - 160 - i * 20, col: pickR(['#ff4d8d', '#ff8fc0', '#c77dff']), life: 1.2, max: 1.2 });
+  updateRideBtn();
+}
+function dismount(quiet) {
+  const ch = G.ch, m = ch.riding; if (!m) return;
+  ch.riding = null; m.rider = false; m.x = ch.x; m.y = ch.y; m.walk = 0; m.wait = rand(3, 6); m.tx = m.x; m.ty = m.y;
+  if (!quiet) {
+    ch.x = clamp(m.x + (m.x > WORLD_W - 200 ? -80 : 80), 40, WORLD_W - 40); ch.y = Math.min(GB, m.y + 14); ch.z = 0; ch.vz = 420;
+    say(`Thanks, ${MOUNTS[m.kind].name}! 💕`); sfx('jump');
+  }
+  updateRideBtn();
+}
+function updateMount(m, dt) {
+  const ch = G.ch;
+  if (ch.riding === m) { m.x = ch.x; m.y = ch.y; m.f = ch.facing; m.walk = ch.walk; m.phase = ch.phase * (m.kind === 'dino' ? 0.75 : 1); }
+  else {
+    let moving = false;
+    if (m.wait > 0) m.wait -= dt;
+    else {
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+      if (d < 3) { m.wait = rand(2, 5); m.tx = clamp(m.home + rand(-280, 280), 80, WORLD_W - 80); m.ty = rand(GT + 40, GB - 10); }
+      else { const st = Math.min(d, 60 * dt); m.x += dx / d * st; m.y += dy / d * st; if (Math.abs(dx) > 1) m.f = Math.sign(dx); moving = true; }
+    }
+    m.walk = lerp(m.walk, moving ? 0.6 : 0, Math.min(1, dt * 6)); if (moving) m.phase += dt * 7;
+    m.cool -= dt;
+    if (m.cool <= 0 && Math.abs(m.x - ch.x) < 110 && Math.abs(m.y - ch.y) < 50 && !drag.active) {
+      m.cool = 7; G.parts.push({ type: 'heart', x: m.x, y: m.y - 200, col: '#ff4d8d', life: 1.2, max: 1.2 });
+    }
+  }
+  const s = depthScale(m.y), ridden = ch.riding === m;
+  if (m.kind === 'candycorn') {
+    const sp = lerp(3, 7, m.walk), amp = lerp(5, 44, m.walk), before = Math.floor(m.bph / Math.PI);
+    m.bph += dt * sp; m.bz = Math.abs(Math.sin(m.bph)) * amp;
+    if (Math.floor(m.bph / Math.PI) !== before && m.walk > 0.35) {
+      if (ridden) sfx('boing');
+      for (const k of [-1, 1]) G.parts.push({ type: 'puff', x: m.x + k * 55 * s, y: m.y - 4, vx: k * 30, r: 5, col: 'rgba(255,240,200,.8)', life: .55, max: .65 });
+    }
+  } else {
+    m.bz = m.walk * Math.abs(Math.sin(m.phase)) * (m.kind === 'dino' ? 3 : 5);
+    const step = Math.floor(m.phase / Math.PI);
+    if (step !== m.lastStep && m.walk > 0.4) {
+      if (m.kind === 'dino') { if (ridden) sfx('stomp'); G.parts.push({ type: 'puff', x: m.x + rand(-70, 70) * s, y: m.y - 4, vx: rand(-20, 20), r: 7, col: 'rgba(200,170,120,.6)', life: .6, max: .7 }); }
+    }
+    m.lastStep = step;
+    if (m.kind === 'unicorn' && m.walk > 0.5 && Math.random() < dt * (ridden ? 30 : 8))
+      G.parts.push({ type: 'spark', x: m.x - m.f * 85 * s + rand(-10, 10), y: m.y - ch.z * (ridden ? 1 : 0) - 100 * s + rand(-20, 20), vx: -m.f * rand(20, 60), vy: rand(-90, -30), size: rand(3, 6), col: pickR(RAINBOW), life: .8, max: .8 });
+  }
 }
 function say(txt) { if (!G) return; G.ch.speech = txt; G.ch.speechT = 2.8; }
 function standUp() { const ch = G.ch; if (ch.sitting) { ch.sitting = null; ch.y = Math.min(GB, ch.y + 14); } }
@@ -1330,7 +1614,7 @@ function emote(kind) {
   if (kind === 'wave') { ch.pose = 'wave'; ch.poseT = 1.8; say(pickR(['Hi there! 👋', 'Hello!', 'Hiii!'])); sfx('hi'); }
   else if (kind === 'dance') { standUp(); ch.target = null; ch.pose = 'dance'; ch.poseT = 3.2; sfx('hi'); }
   else if (kind === 'jump') { if (ch.z === 0 && !drag.active) { standUp(); ch.vz = 640; sfx('jump'); } }
-  else if (kind === 'talk') { say(pickR(G.L.says)); sfx('hi'); }
+  else if (kind === 'talk') { say(ch.riding && Math.random() < 0.6 ? pickR(MOUNTS[ch.riding.kind].says) : curName && Math.random() < 0.15 ? `My name is ${curName}!` : pickR(G.L.says)); sfx('hi'); }
 }
 function burst(x, y, cols, n = 12) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rand(80, 220); G.parts.push({ type: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 100, size: rand(4, 8), col: pickR(cols), life: rand(.5, .9), max: .9 }); } }
 
@@ -1340,14 +1624,15 @@ function update(dt) {
   if (keys.ArrowLeft || keys.a) mx -= 1; if (keys.ArrowRight || keys.d) mx += 1;
   if (keys.ArrowUp || keys.w) my -= 1; if (keys.ArrowDown || keys.s) my += 1;
   let moving = false;
+  const spd = SPEED * (ch.riding ? MOUNTS[ch.riding.kind].speed : 1);
   if (!drag.active) {
     if (mx || my) {
       ch.target = null; ch.onArrive = null; standUp(); if (ch.pose === 'dance') ch.pose = 'stand';
-      const l = Math.hypot(mx, my); ch.x += mx / l * SPEED * dt; ch.y += my / l * SPEED * 0.6 * dt; if (mx) ch.facing = Math.sign(mx); moving = true;
+      const l = Math.hypot(mx, my); ch.x += mx / l * spd * dt; ch.y += my / l * spd * 0.6 * dt; if (mx) ch.facing = Math.sign(mx); moving = true;
     } else if (ch.target) {
       const dx = ch.target.x - ch.x, dy = (ch.target.y - ch.y) / 0.6; const d = Math.hypot(dx, dy);
       if (d < 4) { ch.x = ch.target.x; ch.y = ch.target.y; ch.target = null; const fn = ch.onArrive; ch.onArrive = null; if (fn) fn(); }
-      else { const step = Math.min(d, SPEED * dt); ch.x += dx / d * step; ch.y += dy / d * step * 0.6; if (Math.abs(dx) > 2) ch.facing = Math.sign(dx); moving = true; }
+      else { const step = Math.min(d, spd * dt); ch.x += dx / d * step; ch.y += dy / d * step * 0.6; if (Math.abs(dx) > 2) ch.facing = Math.sign(dx); moving = true; }
     }
     if (!ch.sitting) { ch.x = clamp(ch.x, 40, WORLD_W - 40); ch.y = clamp(ch.y, GT + 10, GB); }
     if (ch.z > 0 || ch.vz !== 0) { ch.vz -= 1900 * dt; ch.z += ch.vz * dt; if (ch.z <= 0) { if (ch.vz < -500) { sfx('land'); burst(ch.x, ch.y, ['#fff', '#ffd84a'], 6); } ch.z = 0; ch.vz = 0; } }
@@ -1365,6 +1650,8 @@ function update(dt) {
       ch.idleT = rand(1.5, 4); const r = Math.random();
       if (r < 0.62) { standUp(); goTo(clamp(ch.x + rand(-420, 420), 60, WORLD_W - 60), rand(GT + 20, GB)); }
       else if (r < 0.75) emote(pickR(['wave', 'dance', 'jump', 'talk']));
+      else if (ch.riding) { if (Math.random() < 0.35) dismount(); else emote('talk'); }
+      else if (Math.random() < 0.4 && Math.abs(G.mount.x - ch.x) < 800) goRide();
       else { const seats = G.props.filter(p => p.seat && Math.abs(p.x - ch.x) < 700); if (seats.length && !ch.sitting) goSit(pickR(seats)); else emote('talk'); }
     }
   }
@@ -1397,6 +1684,8 @@ function update(dt) {
     }
   }
 
+  if (G.mount) updateMount(G.mount, dt);
+
   // particles
   for (const p of G.parts) {
     p.life -= dt;
@@ -1406,6 +1695,7 @@ function update(dt) {
       case 'heart': case 'note': case 'text': p.y -= 45 * dt; p.x += Math.sin(p.life * 6) * 20 * dt; break;
       case 'firefly': p.a += rand(-2, 2) * dt; p.x += Math.cos(p.a) * 22 * dt; p.y += Math.sin(p.a) * 14 * dt; break;
       case 'ember': p.y -= 35 * dt; p.x += Math.sin(T * 4 + p.seed) * 12 * dt; break;
+      case 'puff': p.r += 34 * dt; p.y -= 10 * dt; p.x += p.vx * dt; break;
       case 'leaf': if (p.y < p.gy) { p.y += p.vy * dt; p.x += Math.sin(T * 1.5 + p.seed) * 40 * dt; p.rot += dt * 2; } else if (p.life > 1.5) p.life = 1.5; break;
       case 'butterfly': p.x += p.vx * dt; p.y += Math.sin(T * 2 + p.seed) * 30 * dt; if (Math.random() < dt * .5) p.vx = -p.vx; break;
     }
@@ -1419,7 +1709,7 @@ function update(dt) {
   G.camX = lerp(G.camX, tx, Math.min(1, dt * 5));
 }
 function goTo(x, y, fn) { const ch = G.ch; standUp(); if (ch.pose === 'dance') ch.pose = 'stand'; ch.target = { x: clamp(x, 40, WORLD_W - 40), y: clamp(y, GT + 10, GB) }; ch.onArrive = fn || null; }
-function goSit(p) { goTo(p.x, p.y + 2, () => { const ch = G.ch; ch.sitting = p; ch.x = p.x; ch.y = p.y + 1; ch.facing = 1; say(pickR(['Ahh, comfy! 😌', 'Time for a rest.', 'Nice seat!'])); }); }
+function goSit(p) { if (G.ch.riding) dismount(true); goTo(p.x, p.y + 2, () => { const ch = G.ch; ch.sitting = p; ch.x = p.x; ch.y = p.y + 1; ch.facing = 1; say(pickR(['Ahh, comfy! 😌', 'Time for a rest.', 'Nice seat!'])); }); }
 
 function drawGame() {
   const cv = $('#game'); const dpr = fitCanvas(cv); const ctx = cv.getContext('2d');
@@ -1432,13 +1722,16 @@ function drawGame() {
 // pointer
 const drag = { active: false, cand: false, sx: 0, sy: 0, moved: false };
 function toWorld(e) { const r = $('#game').getBoundingClientRect(); return { x: (e.clientX - r.left) / view.Sc + G.camX, y: (e.clientY - r.top) / view.Sc - view.offY }; }
-function overChar(w) { const ch = G.ch, s = depthScale(ch.y); const bottom = ch.y - ch.z + 6, top = bottom - 210 * s + (ch.sitting ? 24 * s : 0); return Math.abs(w.x - ch.x) < 42 * s && w.y > top && w.y < bottom; }
+function overMount(w) { const m = G.mount; if (!m || m.rider) return false; const cfg = MOUNTS[m.kind], s = depthScale(m.y); return Math.abs(w.x - m.x) < cfg.w * cfg.k * 0.5 * s && w.y < m.y + 10 && w.y > m.y - cfg.h * cfg.k * s; }
+function overChar(w) { const ch = G.ch, s = depthScale(ch.y);
+  if (ch.riding) { const cfg = MOUNTS[ch.riding.kind]; return Math.abs(w.x - ch.x) < cfg.w * cfg.k * 0.5 * s && w.y < ch.y + 8 && w.y > ch.y - ch.z - (riderLift(ch.riding) + 190 * RIDER_K) * s; } const bottom = ch.y - ch.z + 6, top = bottom - 210 * s + (ch.sitting ? 24 * s : 0); return Math.abs(w.x - ch.x) < 42 * s && w.y > top && w.y < bottom; }
 function seatAt(w) { for (const p of G.props) { if (!p.seat) continue; const s = depthScale(p.y); if (Math.abs(w.x - p.x) < p.w * s / 2 && w.y < p.y + 10 && w.y > p.y - p.h * s) return p; } return null; }
 (function () {
   const cv = $('#game');
   cv.addEventListener('pointerdown', e => {
     if (!G) return; const w = toWorld(e); cv.setPointerCapture(e.pointerId);
     if (overChar(w)) { drag.cand = true; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; return; }
+    if (overMount(w)) { goRide(); return; }
     const seat = seatAt(w);
     if (seat) { goSit(seat); return; }
     goTo(w.x, w.y < GT ? G.ch.y : w.y);
@@ -1447,18 +1740,18 @@ function seatAt(w) { for (const p of G.props) { if (!p.seat) continue; const s =
   cv.addEventListener('pointermove', e => {
     if (!G) return; const w = toWorld(e);
     if (drag.cand && !drag.active && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) {
-      drag.active = true; const ch = G.ch; standUp(); ch.target = null; ch.pose = 'held'; ch.poseT = 0; ch.vz = 0; say(pickR(['Wheee! 🎈', 'Whoa!', 'Up I go!'])); sfx('jump');
+      drag.active = true; const ch = G.ch; standUp(); if (ch.riding) { dismount(true); ch.z = 0; } ch.target = null; ch.pose = 'held'; ch.poseT = 0; ch.vz = 0; say(pickR(['Wheee! 🎈', 'Whoa!', 'Up I go!'])); sfx('jump');
     }
     if (drag.active) {
       const ch = G.ch; const s = depthScale(ch.y); const feet = w.y + 100 * s;
       ch.x = clamp(w.x, 40, WORLD_W - 40); ch.y = clamp(feet, GT + 10, GB); ch.z = Math.max(0, ch.y - feet);
       cv.style.cursor = 'grabbing';
-    } else cv.style.cursor = overChar(w) ? 'grab' : (seatAt(w) ? 'pointer' : 'default');
+    } else cv.style.cursor = overChar(w) ? 'grab' : (seatAt(w) || overMount(w) ? 'pointer' : 'default');
   });
   const up = () => {
     if (!G) return;
     if (drag.active) { const ch = G.ch; ch.pose = 'stand'; ch.vz = 0; if (ch.z < 2) { ch.z = 0; sfx('land'); } }
-    else if (drag.cand) { emote('jump'); say(pickR(['Hehe! 😄', 'That tickles!', 'Boing!'])); }
+    else if (drag.cand) { emote('jump'); say(G.ch.riding ? pickR(MOUNTS[G.ch.riding.kind].says) : pickR(['Hehe! 😄', 'That tickles!', 'Boing!'])); }
     drag.active = false; drag.cand = false; cv.style.cursor = 'default';
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -1473,7 +1766,8 @@ window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toL
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (!G) return; const a = b.dataset.act;
-  if (a === 'auto') { G.auto = !G.auto; b.classList.toggle('on', G.auto); G.ch.idleT = 0.3; say(G.auto ? 'Let\'s explore! 🗺️' : 'I\'ll wait here.'); }
+  if (a === 'ride') { if (G.ch.riding) dismount(); else goRide(); }
+  else if (a === 'auto') { G.auto = !G.auto; b.classList.toggle('on', G.auto); G.ch.idleT = 0.3; say(G.auto ? 'Let\'s explore! 🗺️' : 'I\'ll wait here.'); }
   else emote(a);
 });
 $('#btnWorlds').onclick = () => show('scr-level');
@@ -1494,6 +1788,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.addEventListener('resize', () => { if (S.screen === 'scr-level') drawLevelCards(); });
+renderCamDolls();
 </script>
 </body>
 </html>
