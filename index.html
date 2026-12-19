@@ -365,13 +365,13 @@ const SLEEVE = { tshirt: 'short', hoodie: 'long', tank: 'none', dress: 'short', 
 
 function drawCharacter(ctx, o, face, st) {
   const t = st.t || 0, walk = st.walk || 0, f = st.facing || 1, ph = st.phase || 0, pose = st.pose || 'stand';
-  const c = { o, t, walk, f, ph, pose, sit: !!st.sit, ride: !!st.ride, held: pose === 'held', dance: pose === 'dance', wave: pose === 'wave' };
+  const c = { o, t, walk, f, ph, pose, sit: !!st.sit, ride: !!st.ride, held: pose === 'held', dance: pose === 'dance', wave: pose === 'wave', eat: pose === 'eat', eatCol: st.eatCol || '#e8a850' };
   c.drop = c.sit ? 24 : 0;
   let bob = walk * Math.abs(Math.sin(ph)) * 3;
   if (!walk && !c.dance && !c.held) bob += Math.sin(t * 2.2) * 1.2;
   if (c.dance) bob = Math.abs(Math.sin(t * 7)) * 7;
   const sway = walk * Math.sin(ph) * 0.05 + (c.dance ? Math.sin(t * 7) * 0.13 : 0) + (c.held ? Math.sin(t * 4) * 0.08 : 0);
-  const tilt = c.dance ? Math.sin(t * 7 + 1) * 0.12 : c.held ? Math.sin(t * 5) * 0.15 : walk * Math.sin(ph) * 0.05 + Math.sin(t * 1.3) * 0.02;
+  const tilt = c.eat ? Math.sin(t * 18) * 0.05 - 0.04 * f : c.dance ? Math.sin(t * 7 + 1) * 0.12 : c.held ? Math.sin(t * 5) * 0.15 : walk * Math.sin(ph) * 0.05 + Math.sin(t * 1.3) * 0.02;
   c.sway = sway;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -404,6 +404,14 @@ function drawCharacter(ctx, o, face, st) {
   drawFaceExtra(ctx, o);
   drawHat(ctx, o, t, f);
   ctx.restore();
+  if (c.eat) {
+    const chomp = Math.max(0, Math.sin(t * 9)); ctx.save(); ctx.translate(f * 8, C.head + c.drop + C.hry - 6 - chomp * 7); ctx.rotate(f * 0.2);
+    const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, 12); g.addColorStop(0, shade(c.eatCol, 0.35)); g.addColorStop(1, c.eatCol);
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); const bites = 1 + Math.floor((t * 1.45) % 3); for (let i = 0; i < bites; i++) { const a = -Math.PI / 2 - 0.7 + i * 0.7; ctx.moveTo(Math.cos(a) * 12 + 5, Math.sin(a) * 12); ctx.arc(Math.cos(a) * 12, Math.sin(a) * 12, 5, 0, TAU, true); }
+    ctx.fillStyle = g; ctx.fill('evenodd'); ctx.restore(); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 11, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    circ(ctx, -f * 2, 9, 7, o.skin); ctx.strokeStyle = 'rgba(60,30,40,.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(-f * 2, 9, 7, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -709,6 +717,8 @@ function armAngle(c, s) {
   if (c.held) return -s * (2.7 + Math.sin(t * 6 + s) * 0.2);
   if (c.dance) return -s * (2.3 + Math.sin(t * 7 + (s > 0 ? 0 : Math.PI)) * 0.5);
   if (c.wave && s === f) return -s * (2.6 + Math.sin(t * 14) * 0.35);
+  if (c.eat && s === f) return s * (2.62 + Math.max(0, Math.sin(t * 9)) * 0.22);
+  if (c.eat) return s * 0.5;
   if (c.o.hand !== 'none' && s === f) return -s * 0.45;
   if (c.sit) return s * 0.3;
   return -s * (0.12 + 0.14 * Math.abs(Math.sin(c.ph)) * c.walk);
@@ -730,7 +740,8 @@ function drawArm(ctx, c, s) {
   else if (sl === 'stripe') { ctx.fillStyle = tf; rr(ctx, -W / 2 - 2, -6, W + 4, L - 2, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-W / 2 - 2, -2, 2.5, L - 8); ctx.fillRect(W / 2 - 0.5, -2, 2.5, L - 8); }
   else if (sl === 'armor') { ctx.fillStyle = '#b8c0cc'; rr(ctx, -W / 2 - 2, -6, W + 4, L - 2, 6); ctx.fill(); ell(ctx, 0, 0, 13, 10, '#e2e7ee'); ctx.strokeStyle = '#6b7482'; ctx.lineWidth = 1.5; ctx.stroke(); }
   circ(ctx, 0, L + 1, 6.8, o.skin);
-  if (o.hand !== 'none' && s === c.f) {
+  if (c.eat && s === c.f) { /* food is drawn over the face in drawCharacter */ }
+  else if (o.hand !== 'none' && s === c.f) {
     ctx.translate(0, L + 1); ctx.rotate(-ang - c.sway);
     drawHandItem(ctx, o, c.t);
     circ(ctx, 0, 0, 6.2, o.skin);
@@ -4469,6 +4480,7 @@ function renderScene(ctx, G, camX, vw, t, offY) {
 }
 function drawProp(ctx, p, t) {
   const s = depthScale(p.y); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
+  if (p.eatT != null && T - p.eatT < 0.9) { const e = (T - p.eatT) / 0.9, w = Math.sin(e * 28) * 0.05 * (1 - e); ctx.scale(1 + w, 1 - w); }
   if (p.sw) ell(ctx, 0, 0, p.sw * p.k, 7 * p.k, 'rgba(40,20,60,.13)');
   PDRAW[p.kind](ctx, p, t, s); ctx.restore();
 }
@@ -4492,7 +4504,7 @@ function drawPlayer(ctx, ch, t) {
   const sh = 1 - Math.min(ch.z, 250) / 400; ell(ctx, 0, 0, 30 * sh, 8 * sh, 'rgba(40,20,60,.2)');
   ctx.translate(0, -ch.z / s);
   if (ch.spin) { ctx.translate(0, -100); ctx.rotate(ch.spin * ch.facing); ctx.translate(0, 100); }
-  drawCharacter(ctx, outfit, faceCanvas, { t, walk: ch.walk, phase: ch.phase, facing: ch.facing, pose: ch.pose, sit: !!ch.sitting });
+  drawCharacter(ctx, outfit, faceCanvas, { t, walk: ch.walk, phase: ch.phase, facing: ch.facing, pose: ch.pose, sit: !!ch.sitting, eatCol: ch.eatCol });
   ctx.restore();
 }
 function drawSpeech(ctx, ch) {
@@ -4689,7 +4701,11 @@ function update(dt) {
   }
   ch.walk = lerp(ch.walk, moving ? 1 : 0, Math.min(1, dt * 10));
   if (moving) ch.phase += dt * 11;
-  if (ch.poseT > 0) { ch.poseT -= dt; if (ch.poseT <= 0 && ch.pose !== 'held') ch.pose = 'stand'; }
+  if (ch.poseT > 0) { ch.poseT -= dt; if (ch.poseT <= 0 && ch.pose !== 'held') { if (ch.pose === 'eat' && ch.resume && !ch.target) { ch.target = ch.resume.target; ch.onArrive = ch.resume.onArrive; } ch.resume = null; ch.pose = 'stand'; } }
+  ch.eatCool = (ch.eatCool || 0) - dt;
+  if (ch.pose === 'eat' && Math.random() < dt * 16) { const s = depthScale(ch.y); G.parts.push({ type: 'spark', x: ch.x + ch.facing * 8 * s, y: ch.y - 140 * s, vx: rand(-50, 50), vy: rand(-80, 10), size: rand(2, 4), col: pickR([ch.eatCol, shade(ch.eatCol, -0.2), '#fff']), life: .6, max: .6 }); }
+  if (!ch.riding && !drag.active && !ch.sitting && ch.z === 0 && ch.eatCool <= 0 && ch.pose !== 'dance' && ch.pose !== 'eat' && ch.pose !== 'held')
+    for (const p of G.props.concat(G.decals || [])) { const fd = FOOD[p.kind]; if (!fd || (p.eatCool || 0) > T) continue; const reach = Math.max(70, (p.sw || 50) * (p.k || 1) * 0.9 + 30); if (Math.abs(ch.x - p.x) < reach && Math.abs(ch.y - p.y) < 55) { startEat(p, fd); break; } }
   if (ch.pose === 'dance' && Math.random() < dt * 4) G.parts.push({ type: 'note', x: ch.x + rand(-30, 30), y: ch.y - 150, ch: pickR(['♪', '♫', '♬']), col: pickR(['#ff4d8d', '#7b2cbf', '#3d8bff']), life: 1.4, max: 1.4 });
   if (ch.speechT > 0) { ch.speechT -= dt; if (ch.speechT <= 0) ch.speech = null; }
   if (!ch.riding && !drag.active && !ch.sitting && ch.z === 0 && ch.vz === 0)
@@ -4776,6 +4792,14 @@ function update(dt) {
   // camera
   const tx = clamp(ch.x - view.vw / 2, 0, Math.max(0, WORLD_W - view.vw));
   G.camX = lerp(G.camX, tx, Math.min(1, dt * 5));
+}
+const FOOD = { burger: ['#e8a850'], pizza: ['#ffd35c'], fries: ['#ffd23f'], taco: ['#f4c25a'], fizzcup: ['#ff6fa8', 1], watermelon: ['#ff4d6d'], banana: ['#ffe135'], strawberry: ['#e63946'], broccoli: ['#43a047'], carrot: ['#ff8c2a'], pineapple: ['#f2b632'],
+  pancakes: ['#e8b060'], toast: ['#e8b060'], bacon: ['#c0392b'], cereal: ['#ff6fa8'], ojglass: ['#ffa630', 1], friedegg: ['#ffb000'], bigcake: ['#ff8fab'], partytable: ['#ff8fab'], lollipop: ['#ff4d8d'], cane: ['#e63946'], gumdrop: [null], icecream: ['#ffd6e8'], crumbpile: ['#d9a35b'] };
+function startEat(p, fd) {
+  const ch = G.ch, col = fd[0] || p.c1 || '#ff4d8d'; p.eatCool = T + 12; p.eatT = T; ch.eatCool = 2.5; ch.pose = 'eat'; ch.poseT = 1.6; ch.eatCol = col; ch.facing = p.x >= ch.x ? 1 : -1;
+  ch.resume = ch.target ? { target: ch.target, onArrive: ch.onArrive } : null; ch.target = null; ch.onArrive = null;
+  say(fd[1] ? pickR(['Slurp slurp! 🥤', 'Gulp gulp!', 'So refreshing! 😋']) : pickR(['Nom nom nom! 😋', 'Yummy!', 'Mmm, delicious! 🤤', 'Chomp chomp!', 'So tasty!']));
+  sfx('pop'); addPoints(1); const s = depthScale(ch.y); G.parts.push({ type: 'text', txt: '+1 ⭐', x: ch.x, y: ch.y - 230 * s, life: 1.2, max: 1.2 });
 }
 function goTo(x, y, fn) { const ch = G.ch; standUp(); if (ch.pose === 'dance') ch.pose = 'stand'; ch.target = { x: clamp(x, 40, WORLD_W - 40), y: clamp(y, GT + 10, GB) }; ch.onArrive = fn || null; }
 function switchZone(d) {
