@@ -4445,7 +4445,7 @@ function makeWorld(key, zone = 0) {
   return { key, L, zone, zoneDef, zoneName: zones[zone], doorCool: 1, trans: null, props, decals, items, critters, mount, parts: [], count: 0, camX: 0, auto: false,
     ch: { _t: 'ch', x: 260, y: 480, z: 0, vz: 0, facing: 1, walk: 0, phase: 0, target: null, onArrive: null, pose: 'stand', poseT: 0, sitting: null, riding: null, speech: null, speechT: 0, idleT: 2 } };
 }
-function previewWorld(key) { if (!worldCache[key]) { const L = LEVELS[key]; const r = rng(L.seed); worldCache[key] = Object.assign({ L, items: [], critters: [], parts: [], ch: null }, L.gen(r)); } return worldCache[key]; }
+function previewWorld(key) { if (!worldCache[key]) { const L = LEVELS[key]; const r = rng(L.seed); worldCache[key] = Object.assign({ L, zone: 0, zoneDef: {}, items: [], critters: [], parts: [], ch: null }, L.gen(r, 0)); } return worldCache[key]; }
 
 /* =========================================================
    Scene rendering
